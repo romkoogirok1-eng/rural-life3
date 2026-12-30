@@ -1,0 +1,23 @@
+config_version=5
+
+[application]
+config/name="RURAL LIFE"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
+
+[display]
+window/size/viewport_width=1024
+window/size/viewport_height=576
+window/handheld/orientation=4
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+renderer/rendering_method="mobile"
+rendering_device/fallback_to_opengl3=true
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
