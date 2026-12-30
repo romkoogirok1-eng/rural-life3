@@ -1,0 +1,106 @@
+name: Build RuralLife 3 EXE and APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-all:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK and Keystore
+        run: |
+          SDK="/usr/local/lib/android/sdk"
+          echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Download Godot 4.8
+        run: |
+          HOST="github.com"
+          BASE="https://${HOST}/godotengine/godot/releases/download/4.8-stable"
+          wget -q "${BASE}/Godot_v4.8-stable_linux.x86_64.zip"
+          wget -q "${BASE}/Godot_v4.8-stable_export_templates.tpz"
+          unzip -q Godot_v4.8-stable_linux.x86_64.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot
+          chmod +x godot
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -q Godot_v4.8-stable_export_templates.tpz
+          mv templates/* ~/.local/share/godot/export_templates/4.8.stable/
+
+      - name: Configure Godot 4 Android Settings
+        run: |
+          mkdir -p ~/.config/godot
+          cat << EOF > ~/.config/godot/editor_settings-4.8.tres
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "$PWD/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Export Windows 32-bit EXE and Android APK
+        run: |
+          ./godot --headless --quit
+          cat << 'EOF' > export_presets.cfg
+          [preset.0]
+          name="Windows Desktop"
+          platform="Windows Desktop"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/RuralLife3.exe"
+          script_export_mode=2
+
+          [preset.0.options]
+          binary_format/architecture="x86_32"
+          binary_format/embed_pck=true
+
+          [preset.1]
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/RuralLife3.apk"
+          script_export_mode=2
+
+          [preset.1.options]
+          package/unique_name="com.romko.rurallife3"
+          package/name="Rural Life 3"
+          architectures/armeabi-v7a=true
+          architectures/arm64-v8a=true
+          EOF
+          mkdir -p build
+          ./godot --headless --export-release "Windows Desktop" build/RuralLife3.exe
+          ./godot --headless --export-debug "Android" build/RuralLife3.apk
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuralLife3-Windows
+          path: build/RuralLife3.exe
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuralLife3-Android
+          path: build/RuralLife3.apk
